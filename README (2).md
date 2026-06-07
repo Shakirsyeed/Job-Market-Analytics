@@ -1,4 +1,4 @@
-# 💼 Job Market Analytics — End-to-End Data Science Project
+# 💼 Job Market Analytics — End-to-End Data Analyst Project
 
 ![Python](https://img.shields.io/badge/Python-3.12-blue?style=flat-square&logo=python)
 ![SQL](https://img.shields.io/badge/SQL-SQLite-orange?style=flat-square&logo=sqlite)
