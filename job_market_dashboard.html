@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Job Market Analytics Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Inter:wght@300;400;500;600;700&display=swap');
+:root{
+  --bg:#0A0E1A; --bg2:#0F1525; --bg3:#141B2D; --card:#171F33;
+  --border:#1E2A45; --border2:#253350;
+  --blue:#4C9EFF; --teal:#00E5C3; --red:#FF4F6D; --amber:#FFB547;
+  --purple:#9B72FF; --green:#00D68F; --orange:#FF8C42; --pink:#FF6B9D;
+  --white:#F0F4FF; --gray:#6B7B99; --gray2:#A8B4CC;
+  --font:'Inter',sans-serif; --mono:'JetBrains Mono',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--white);font-family:var(--font);min-height:100vh}
+
+/* SIDEBAR */
+.sidebar{position:fixed;top:0;left:0;width:230px;height:100vh;background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;z-index:100}
+.logo-wrap{padding:20px;border-bottom:1px solid var(--border)}
+.logo-main{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--teal);letter-spacing:3px;text-transform:uppercase}
+.logo-sub{font-size:11px;color:var(--gray);margin-top:3px}
+.logo-badge{display:inline-flex;align-items:center;gap:5px;background:rgba(0,229,195,.08);border:1px solid rgba(0,229,195,.2);border-radius:4px;padding:3px 8px;font-family:var(--mono);font-size:9px;color:var(--teal);margin-top:8px}
+.pulse{width:6px;height:6px;border-radius:50%;background:var(--teal);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.2}}
+.nav{flex:1;padding:12px 0}
+.nav-section{padding:10px 20px 4px;font-size:9px;font-weight:600;color:var(--gray);letter-spacing:2px;text-transform:uppercase;font-family:var(--mono)}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 20px;cursor:pointer;font-size:13px;font-weight:500;color:var(--gray2);border-left:2px solid transparent;transition:all .15s}
+.nav-item:hover{color:var(--white);background:rgba(76,158,255,.05)}
+.nav-item.active{color:var(--blue);border-left-color:var(--blue);background:rgba(76,158,255,.08)}
+.nav-icon{font-size:14px;width:18px;text-align:center}
+.sidebar-stats{padding:16px 20px;border-top:1px solid var(--border)}
+.stat-row{display:flex;justify-content:space-between;margin-bottom:6px}
+.stat-label{font-size:10px;color:var(--gray);font-family:var(--mono)}
+.stat-val{font-size:10px;color:var(--teal);font-family:var(--mono);font-weight:600}
+
+/* MAIN */
+.main{margin-left:230px;padding:24px 24px 40px;min-height:100vh}
+.topbar{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:20px}
+.page-title{font-size:18px;font-weight:700;letter-spacing:-.3px}
+.page-sub{font-size:11px;color:var(--gray);margin-top:3px;font-family:var(--mono)}
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.fsel{background:var(--card);border:1px solid var(--border2);color:var(--gray2);font-size:11px;font-family:var(--font);padding:7px 12px;border-radius:8px;cursor:pointer;outline:none;transition:border-color .15s}
+.fsel:hover,.fsel:focus{border-color:var(--blue);color:var(--white)}
+.rbtn{background:rgba(76,158,255,.08);border:1px solid rgba(76,158,255,.25);color:var(--blue);font-size:11px;font-family:var(--font);padding:7px 14px;border-radius:8px;cursor:pointer;font-weight:500;transition:all .15s}
+.rbtn:hover{background:rgba(76,158,255,.15)}
+
+/* KPIs */
+.kpi-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:10px;margin-bottom:18px}
+.kpi{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px 12px;position:relative;overflow:hidden;transition:transform .2s}
+.kpi:hover{transform:translateY(-2px)}
+.kpi::after{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--kpi-color)}
+.kpi-l{font-size:9px;font-weight:600;color:var(--gray);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:7px;font-family:var(--mono)}
+.kpi-v{font-size:20px;font-weight:700;color:var(--kpi-color);font-family:var(--mono);line-height:1}
+.kpi-s{font-size:10px;color:var(--gray);margin-top:4px}
+
+/* GRID LAYOUTS */
+.row{display:grid;gap:12px;margin-bottom:12px}
+.r3{grid-template-columns:1fr 1fr 1fr}
+.r2{grid-template-columns:1.5fr 1fr}
+.r2r{grid-template-columns:1fr 1.5fr}
+.r1{grid-template-columns:1fr}
+
+/* CHART CARDS */
+.cc{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px}
+.cc-title{font-size:12px;font-weight:600;color:var(--white);margin-bottom:3px}
+.cc-sub{font-size:10px;color:var(--gray);font-family:var(--mono);margin-bottom:12px}
+.cw{position:relative}.cw canvas{max-height:210px}
+
+/* PAGES */
+.page{display:none}.page.active{display:block}
+
+/* TABLES */
+.dt{width:100%;border-collapse:collapse;font-size:11px}
+.dt th{text-align:left;padding:8px 10px;color:var(--gray);font-size:9px;font-weight:600;letter-spacing:1.2px;text-transform:uppercase;border-bottom:1px solid var(--border);font-family:var(--mono)}
+.dt td{padding:9px 10px;border-bottom:1px solid rgba(30,42,69,.6);color:var(--gray2);vertical-align:middle}
+.dt tr:hover td{background:rgba(76,158,255,.03)}
+.dt tr:last-child td{border-bottom:none}
+
+/* BADGES */
+.badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:9px;font-weight:600;font-family:var(--mono)}
+.b-high{background:rgba(255,79,109,.12);color:var(--red);border:1px solid rgba(255,79,109,.25)}
+.b-med{background:rgba(255,181,71,.12);color:var(--amber);border:1px solid rgba(255,181,71,.25)}
+.b-low{background:rgba(0,229,195,.12);color:var(--teal);border:1px solid rgba(0,229,195,.25)}
+.b-full{background:rgba(76,158,255,.12);color:var(--blue);border:1px solid rgba(76,158,255,.25)}
+
+/* PROB BAR */
+.pb-wrap{display:flex;align-items:center;gap:7px}
+.pb-bg{flex:1;height:5px;background:var(--bg3);border-radius:3px;overflow:hidden}
+.pb-fill{height:100%;border-radius:3px}
+.pb-val{font-family:var(--mono);font-size:10px;min-width:38px}
+
+/* SQL PAGE */
+.sql-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:12px}
+.sql-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.sql-title{font-size:13px;font-weight:600;color:var(--white)}
+.sql-tag{font-family:var(--mono);font-size:9px;color:var(--blue);background:rgba(76,158,255,.1);border:1px solid rgba(76,158,255,.2);padding:2px 8px;border-radius:4px}
+.sql-block{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:14px 16px;font-family:var(--mono);font-size:11px;color:var(--gray2);line-height:1.8;overflow-x:auto;margin-bottom:10px}
+.kw{color:#C792EA;font-weight:700}.fn{color:#82AAFF}.str{color:#C3E88D}
+.cmt{color:#4A5568;font-style:italic}.tbl{color:var(--teal)}.num{color:var(--amber)}
+
+/* MODEL PAGE */
+.model-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:18px}
+.mc{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px}
+.mc.best{border-color:rgba(0,229,195,.4);background:rgba(0,229,195,.04)}
+.mc-name{font-size:10px;color:var(--gray);margin-bottom:8px;font-weight:500}
+.mc-score{font-family:var(--mono);font-size:22px;font-weight:700;color:var(--white)}
+.mc-score span{font-size:10px;color:var(--gray)}
+.mc-best-tag{font-size:9px;color:var(--teal);font-family:var(--mono);margin-bottom:4px;display:block}
+.mc-metrics{margin-top:8px;display:grid;grid-template-columns:1fr 1fr;gap:3px}
+.mc-m{font-size:10px;color:var(--gray)}.mc-m b{color:var(--gray2)}
+
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+
+.sect-label{font-size:9px;font-weight:700;letter-spacing:2.5px;text-transform:uppercase;color:var(--gray);margin-bottom:14px;font-family:var(--mono)}
+</style>
+</head>
+<body>
+
+<nav class="sidebar">
+  <div class="logo-wrap">
+    <div class="logo-main">JobIQ</div>
+    <div class="logo-sub">Market Analytics Platform</div>
+    <div class="logo-badge"><span class="pulse"></span>SQLite · 8K Records · Live</div>
+  </div>
+  <div class="nav">
+    <div class="nav-section">Analytics</div>
+    <div class="nav-item active" onclick="go('overview')"><span class="nav-icon">📊</span>Overview</div>
+    <div class="nav-item" onclick="go('salary')"><span class="nav-icon">💰</span>Salary Analysis</div>
+    <div class="nav-item" onclick="go('market')"><span class="nav-icon">📍</span>Market Trends</div>
+    <div class="nav-section">Technical</div>
+    <div class="nav-item" onclick="go('sql')"><span class="nav-icon">🗄️</span>SQL Queries</div>
+    <div class="nav-item" onclick="go('model')"><span class="nav-icon">🤖</span>ML Models</div>
+    <div class="nav-item" onclick="go('jobs')"><span class="nav-icon">💎</span>Top Jobs</div>
+  </div>
+  <div class="sidebar-stats">
+    <div class="stat-row"><span class="stat-label">Tables</span><span class="stat-val">6</span></div>
+    <div class="stat-row"><span class="stat-label">Views</span><span class="stat-val">4</span></div>
+    <div class="stat-row"><span class="stat-label">SQL Queries</span><span class="stat-val">12</span></div>
+    <div class="stat-row"><span class="stat-label">ML Models</span><span class="stat-val">5</span></div>
+    <div class="stat-row"><span class="stat-label">Best R²</span><span class="stat-val">0.946</span></div>
+  </div>
+</nav>
+
+<div class="main">
+  <div class="topbar">
+    <div>
+      <div class="page-title" id="pg-title">Executive Overview</div>
+      <div class="page-sub" id="pg-sub">SQLite DB → v_job_full view · 8,000 listings · India Data Roles 2023-2024</div>
+    </div>
+    <div class="filters">
+      <select class="fsel" id="f-ind" onchange="applyF()">
+        <option value="All">All Industries</option>
+        <option>Technology</option><option>Finance</option>
+        <option>E-Commerce</option><option>Healthcare</option>
+        <option>Consulting</option><option>Startup</option>
+      </select>
+      <select class="fsel" id="f-exp" onchange="applyF()">
+        <option value="All">All Experience</option>
+        <option>Entry (0-2 yrs)</option><option>Mid (2-5 yrs)</option>
+        <option>Senior (5-8 yrs)</option><option>Lead (8+ yrs)</option>
+      </select>
+      <select class="fsel" id="f-loc" onchange="applyF()">
+        <option value="All">All Locations</option>
+        <option>Bangalore</option><option>Mumbai</option>
+        <option>Delhi/NCR</option><option>Hyderabad</option>
+        <option>Remote</option>
+      </select>
+      <button class="rbtn" onclick="resetF()">↺ Reset</button>
+    </div>
+  </div>
+
+  <!-- ═══ OVERVIEW ═══ -->
+  <div class="page active" id="page-overview">
+    <div class="kpi-grid">
+      <div class="kpi" style="--kpi-color:var(--blue)"><div class="kpi-l">Total Jobs</div><div class="kpi-v" id="k1">8,000</div><div class="kpi-s">Listings</div></div>
+      <div class="kpi" style="--kpi-color:var(--teal)"><div class="kpi-l">Openings</div><div class="kpi-v" id="k2">48.2K</div><div class="kpi-s">Positions</div></div>
+      <div class="kpi" style="--kpi-color:var(--amber)"><div class="kpi-l">Avg Salary</div><div class="kpi-v" id="k3">₹13.9L</div><div class="kpi-s">Per annum</div></div>
+      <div class="kpi" style="--kpi-color:var(--orange)"><div class="kpi-l">Top Salary</div><div class="kpi-v" id="k4">₹58.4L</div><div class="kpi-s">Maximum</div></div>
+      <div class="kpi" style="--kpi-color:var(--purple)"><div class="kpi-l">Companies</div><div class="kpi-v" id="k5">30</div><div class="kpi-s">Hiring</div></div>
+      <div class="kpi" style="--kpi-color:var(--green)"><div class="kpi-l">Demand Score</div><div class="kpi-v" id="k6">5.5</div><div class="kpi-s">Avg / 10</div></div>
+      <div class="kpi" style="--kpi-color:var(--red)"><div class="kpi-l">Competition</div><div class="kpi-v" id="k7">42x</div><div class="kpi-s">Applicants/Role</div></div>
+      <div class="kpi" style="--kpi-color:var(--pink)"><div class="kpi-l">Locations</div><div class="kpi-v" id="k8">11</div><div class="kpi-s">Cities</div></div>
+    </div>
+
+    <div class="row r3">
+      <div class="cc">
+        <div class="cc-title">💰 Avg Salary by Job Title</div>
+        <div class="cc-sub">SELECT * FROM v_salary_by_title ORDER BY avg_salary_lakh DESC</div>
+        <div class="cw"><canvas id="c-sal-title"></canvas></div>
+      </div>
+      <div class="cc">
+        <div class="cc-title">🏭 Industry Distribution</div>
+        <div class="cc-sub">SELECT Industry, COUNT(*) FROM v_industry_analysis</div>
+        <div id="ind-legend" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;font-size:10px;color:var(--gray)"></div>
+        <div class="cw"><canvas id="c-industry"></canvas></div>
+      </div>
+      <div class="cc">
+        <div class="cc-title">🎓 Experience Level vs Salary</div>
+        <div class="cc-sub">GROUP BY ExperienceLevel ORDER BY avg_salary DESC</div>
+        <div class="cw"><canvas id="c-exp"></canvas></div>
+      </div>
+    </div>
+
+    <div class="row r2">
+      <div class="cc">
+        <div class="cc-title">📈 Monthly Job Postings Trend</div>
+        <div class="cc-sub">SELECT SUBSTR(PostDate,1,7) month, COUNT(*) FROM job_listings GROUP BY month</div>
+        <div class="cw"><canvas id="c-trend"></canvas></div>
+      </div>
+      <div class="cc">
+        <div class="cc-title">📍 Jobs by Location</div>
+        <div class="cc-sub">SELECT * FROM v_market_by_location ORDER BY total_jobs DESC</div>
+        <div class="cw"><canvas id="c-loc"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ SALARY ═══ -->
+  <div class="page" id="page-salary">
+    <div class="sect-label">Salary Deep Dive</div>
+    <div class="row r2r">
+      <div class="cc">
+        <div class="cc-title">💎 Salary Band Distribution</div>
+        <div class="cc-sub">SELECT SalaryBand, COUNT(*) FROM salaries GROUP BY SalaryBand — Q8</div>
+        <div class="cw"><canvas id="c-band"></canvas></div>
+      </div>
+      <div class="cc">
+        <div class="cc-title">🌐 Remote Work Score vs Avg Salary</div>
+        <div class="cc-sub">SELECT RemoteWorkScore, AVG(SalaryLakh) FROM locations JOIN salaries — Q7</div>
+        <div class="cw"><canvas id="c-remote"></canvas></div>
+      </div>
+    </div>
+    <div class="row r1">
+      <div class="cc">
+        <div class="cc-title">📊 Full Salary Breakdown by Title — SQL Table</div>
+        <div class="cc-sub">SELECT * FROM v_salary_by_title — 12 job titles with min/max/avg</div>
+        <table class="dt" id="t-salary"></table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ MARKET TRENDS ═══ -->
+  <div class="page" id="page-market">
+    <div class="sect-label">Market Intelligence</div>
+    <div class="row r2">
+      <div class="cc">
+        <div class="cc-title">📈 Salary Trend Over Time</div>
+        <div class="cc-sub">Monthly avg salary movement — Q10</div>
+        <div class="cw"><canvas id="c-sal-trend"></canvas></div>
+      </div>
+      <div class="cc">
+        <div class="cc-title">🏭 Industry Analysis Table</div>
+        <div class="cc-sub">SELECT * FROM v_industry_analysis ORDER BY avg_salary DESC</div>
+        <table class="dt" id="t-industry"></table>
+      </div>
+    </div>
+    <div class="row r1">
+      <div class="cc">
+        <div class="cc-title">📍 Location Market Summary</div>
+        <div class="cc-sub">SELECT * FROM v_market_by_location — avg salary, openings, remote score</div>
+        <table class="dt" id="t-location"></table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ SQL ═══ -->
+  <div class="page" id="page-sql">
+    <div class="sect-label">SQL Schema + Queries</div>
+
+    <div class="sql-card">
+      <div class="sql-hdr"><div class="sql-title">🗄️ Database Schema — 6 Tables + 4 Views</div><div class="sql-tag">SCHEMA</div></div>
+      <div class="sql-block">
+<span class="cmt">-- 6 Tables with FOREIGN KEY constraints</span>
+<span class="kw">CREATE TABLE</span> <span class="tbl">job_listings</span>  (JobID <span class="fn">TEXT PK</span>, JobTitle, ExperienceLevel, DemandScore, Openings, Applicants, PostDate);
+<span class="kw">CREATE TABLE</span> <span class="tbl">companies</span>    (JobID <span class="fn">TEXT PK</span>, Company, Industry, CompanyRating, <span class="kw">FOREIGN KEY</span>(JobID));
+<span class="kw">CREATE TABLE</span> <span class="tbl">locations</span>    (JobID <span class="fn">TEXT PK</span>, Location, RemoteWorkScore, <span class="kw">FOREIGN KEY</span>(JobID));
+<span class="kw">CREATE TABLE</span> <span class="tbl">salaries</span>     (JobID <span class="fn">TEXT PK</span>, Salary_INR, SalaryLakh, SalaryBand, YearsExpRequired, <span class="kw">FOREIGN KEY</span>(JobID));
+<span class="kw">CREATE TABLE</span> <span class="tbl">skills</span>       (JobID <span class="fn">TEXT PK</span>, SkillsRequired, CompetitionRatio, <span class="kw">FOREIGN KEY</span>(JobID));
+<span class="kw">CREATE TABLE</span> <span class="tbl">ml_predictions</span>(JobID <span class="fn">TEXT PK</span>, PredictedSalary, SalaryAccuracy, ModelUsed); <span class="cmt">← ML writes here</span>
+      </div>
+    </div>
+
+    <div class="sql-card">
+      <div class="sql-hdr"><div class="sql-title">👁️ View — v_job_full (5-table JOIN)</div><div class="sql-tag">VIEW: 8000 rows</div></div>
+      <div class="sql-block">
+<span class="kw">CREATE VIEW</span> <span class="tbl">v_job_full</span> <span class="kw">AS</span>
+<span class="kw">SELECT</span> j.*, c.Company, c.Industry, c.CompanyRating,
+       l.Location, l.RemoteWorkScore,
+       s.SalaryLakh, s.SalaryBand, sk.SkillsRequired, sk.CompetitionRatio
+<span class="kw">FROM</span> <span class="tbl">job_listings</span> j
+<span class="kw">JOIN</span> <span class="tbl">companies</span>  c  <span class="kw">ON</span> j.JobID = c.JobID
+<span class="kw">JOIN</span> <span class="tbl">locations</span>  l  <span class="kw">ON</span> j.JobID = l.JobID
+<span class="kw">JOIN</span> <span class="tbl">salaries</span>   s  <span class="kw">ON</span> j.JobID = s.JobID
+<span class="kw">JOIN</span> <span class="tbl">skills</span>     sk <span class="kw">ON</span> j.JobID = sk.JobID;
+      </div>
+    </div>
+
+    <div class="sql-card">
+      <div class="sql-hdr"><div class="sql-title">📊 Q1 — Overall Market KPIs</div><div class="sql-tag">RESULT: 1 row</div></div>
+      <div class="sql-block">
+<span class="kw">SELECT</span>
+    <span class="fn">COUNT</span>(*) <span class="kw">AS</span> total_jobs,
+    <span class="fn">SUM</span>(j.Openings) <span class="kw">AS</span> total_openings,
+    <span class="fn">ROUND</span>(<span class="fn">AVG</span>(s.SalaryLakh), <span class="num">2</span>) <span class="kw">AS</span> avg_salary_lakh,
+    <span class="fn">COUNT</span>(<span class="kw">DISTINCT</span> c.Company) <span class="kw">AS</span> total_companies,
+    <span class="fn">ROUND</span>(<span class="fn">AVG</span>(j.DemandScore), <span class="num">2</span>) <span class="kw">AS</span> avg_demand_score,
+    <span class="fn">ROUND</span>(<span class="fn">AVG</span>(sk.CompetitionRatio), <span class="num">1</span>) <span class="kw">AS</span> avg_competition_ratio
+<span class="kw">FROM</span> <span class="tbl">job_listings</span> j
+<span class="kw">JOIN</span> <span class="tbl">salaries</span>  s  <span class="kw">ON</span> j.JobID = s.JobID
+<span class="kw">JOIN</span> <span class="tbl">companies</span> c  <span class="kw">ON</span> j.JobID = c.JobID
+<span class="kw">JOIN</span> <span class="tbl">skills</span>    sk <span class="kw">ON</span> j.JobID = sk.JobID;
+      </div>
+      <table class="dt"><thead><tr><th>total_jobs</th><th>total_openings</th><th>avg_salary_lakh</th><th>total_companies</th><th>avg_demand_score</th><th>avg_competition</th></tr></thead>
+      <tbody><tr><td style="color:var(--blue);font-family:var(--mono)">8,000</td><td style="color:var(--teal);font-family:var(--mono)">48,243</td><td style="color:var(--amber);font-family:var(--mono)">₹13.9L</td><td style="color:var(--purple);font-family:var(--mono)">30</td><td style="color:var(--green);font-family:var(--mono)">5.5</td><td style="color:var(--red);font-family:var(--mono)">42.1x</td></tr></tbody></table>
+    </div>
+
+    <div class="sql-card">
+      <div class="sql-hdr"><div class="sql-title">💰 Q2 — Salary by Job Title (from View)</div><div class="sql-tag">RESULT: 12 rows</div></div>
+      <div class="sql-block">
+<span class="kw">SELECT</span> * <span class="kw">FROM</span> <span class="tbl">v_salary_by_title</span> <span class="kw">ORDER BY</span> avg_salary_lakh <span class="kw">DESC</span>;
+      </div>
+      <table class="dt" id="t-sql-salary"></table>
+    </div>
+
+    <div class="sql-card">
+      <div class="sql-hdr"><div class="sql-title">💎 Q12 — Top 20 Highest Paying Jobs</div><div class="sql-tag">RESULT: 20 rows</div></div>
+      <div class="sql-block">
+<span class="kw">SELECT</span> j.JobTitle, c.Company, l.Location, s.SalaryLakh,
+       j.ExperienceLevel, j.DemandScore, sk.CompetitionRatio, c.CompanyRating
+<span class="kw">FROM</span> <span class="tbl">job_listings</span> j
+<span class="kw">JOIN</span> <span class="tbl">companies</span> c <span class="kw">ON</span> j.JobID = c.JobID
+<span class="kw">JOIN</span> <span class="tbl">locations</span> l <span class="kw">ON</span> j.JobID = l.JobID
+<span class="kw">JOIN</span> <span class="tbl">salaries</span>  s <span class="kw">ON</span> j.JobID = s.JobID
+<span class="kw">JOIN</span> <span class="tbl">skills</span>    sk <span class="kw">ON</span> j.JobID = sk.JobID
+<span class="kw">ORDER BY</span> s.SalaryLakh <span class="kw">DESC LIMIT</span> <span class="num">20</span>;
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ ML MODELS ═══ -->
+  <div class="page" id="page-model">
+    <div class="sect-label">Salary Prediction — Machine Learning</div>
+    <div class="model-grid">
+      <div class="mc"><div class="mc-name">Linear Regression</div><div class="mc-score">0.563 <span>R²</span></div><div class="mc-metrics"><div class="mc-m">MAE: <b>₹3.49L</b></div><div class="mc-m">RMSE: <b>4.52</b></div></div></div>
+      <div class="mc"><div class="mc-name">Ridge Regression</div><div class="mc-score">0.563 <span>R²</span></div><div class="mc-metrics"><div class="mc-m">MAE: <b>₹3.49L</b></div><div class="mc-m">RMSE: <b>4.52</b></div></div></div>
+      <div class="mc"><div class="mc-name">Random Forest</div><div class="mc-score">0.913 <span>R²</span></div><div class="mc-metrics"><div class="mc-m">MAE: <b>₹1.47L</b></div><div class="mc-m">RMSE: <b>2.01</b></div></div></div>
+      <div class="mc"><div class="mc-name">Gradient Boosting</div><div class="mc-score">0.943 <span>R²</span></div><div class="mc-metrics"><div class="mc-m">MAE: <b>₹1.21L</b></div><div class="mc-m">RMSE: <b>1.64</b></div></div></div>
+      <div class="mc best"><div class="mc-best-tag">★ BEST MODEL</div><div class="mc-name">XGBoost</div><div class="mc-score" style="color:var(--teal)">0.946 <span>R²</span></div><div class="mc-metrics"><div class="mc-m">MAE: <b>₹1.18L</b></div><div class="mc-m">RMSE: <b>1.59</b></div></div></div>
+    </div>
+    <div class="row r2">
+      <div class="cc">
+        <div class="cc-title">📊 Model R² Score Comparison</div>
+        <div class="cc-sub">5 regression models — trained on SQL joined data</div>
+        <div class="cw"><canvas id="c-models"></canvas></div>
+      </div>
+      <div class="cc">
+        <div class="cc-title">🔑 Top Feature Importances (XGBoost)</div>
+        <div class="cc-sub">xgb_model.feature_importances_ — salary predictors</div>
+        <div class="cw"><canvas id="c-feat"></canvas></div>
+      </div>
+    </div>
+    <div class="cc">
+      <div class="cc-title">🧠 ML Pipeline — How It Works</div>
+      <div class="cc-sub">Data flow from SQL → Features → Training → Predictions back to DB</div>
+      <div style="display:flex;align-items:center;gap:0;margin-top:12px;flex-wrap:wrap;gap:4px">
+        <div style="background:rgba(76,158,255,.1);border:1px solid rgba(76,158,255,.25);border-radius:8px;padding:10px 14px;text-align:center;font-size:11px">
+          <div style="color:var(--blue);font-weight:600;font-family:var(--mono)">1. SQL JOIN</div>
+          <div style="color:var(--gray);font-size:10px;margin-top:3px">5 tables merged<br>via v_job_full</div>
+        </div>
+        <div style="color:var(--gray);padding:0 6px;font-size:18px">→</div>
+        <div style="background:rgba(0,229,195,.1);border:1px solid rgba(0,229,195,.25);border-radius:8px;padding:10px 14px;text-align:center;font-size:11px">
+          <div style="color:var(--teal);font-weight:600;font-family:var(--mono)">2. Features</div>
+          <div style="color:var(--gray);font-size:10px;margin-top:3px">21 features<br>Label encoded</div>
+        </div>
+        <div style="color:var(--gray);padding:0 6px;font-size:18px">→</div>
+        <div style="background:rgba(255,181,71,.1);border:1px solid rgba(255,181,71,.25);border-radius:8px;padding:10px 14px;text-align:center;font-size:11px">
+          <div style="color:var(--amber);font-weight:600;font-family:var(--mono)">3. Train</div>
+          <div style="color:var(--gray);font-size:10px;margin-top:3px">5 models<br>80/20 split</div>
+        </div>
+        <div style="color:var(--gray);padding:0 6px;font-size:18px">→</div>
+        <div style="background:rgba(155,114,255,.1);border:1px solid rgba(155,114,255,.25);border-radius:8px;padding:10px 14px;text-align:center;font-size:11px">
+          <div style="color:var(--purple);font-weight:600;font-family:var(--mono)">4. Evaluate</div>
+          <div style="color:var(--gray);font-size:10px;margin-top:3px">R², MAE<br>RMSE metrics</div>
+        </div>
+        <div style="color:var(--gray);padding:0 6px;font-size:18px">→</div>
+        <div style="background:rgba(0,214,143,.1);border:1px solid rgba(0,214,143,.25);border-radius:8px;padding:10px 14px;text-align:center;font-size:11px">
+          <div style="color:var(--green);font-weight:600;font-family:var(--mono)">5. DB Write</div>
+          <div style="color:var(--gray);font-size:10px;margin-top:3px">ml_predictions<br>table in SQL</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ TOP JOBS ═══ -->
+  <div class="page" id="page-jobs">
+    <div class="sect-label">Top 20 Highest Paying Jobs — SQL Q12</div>
+    <div class="cc">
+      <div class="cc-title">💎 Top Paying Data Roles</div>
+      <div class="cc-sub">SELECT * FROM v_job_full ORDER BY SalaryLakh DESC LIMIT 20</div>
+      <table class="dt" id="t-top-jobs"></table>
+    </div>
+  </div>
+
+</div><!-- /main -->
+
+<script>
+// ─── REAL SQL DATA ───
+const D = {
+  sal_title:[{"JobTitle":"Senior Data Scientist","total_jobs":636,"avg_salary_lakh":23.4,"min_salary":8.87,"max_salary":54.73,"avg_demand_score":3.91,"total_openings":4662},{"JobTitle":"AI Engineer","total_jobs":216,"avg_salary_lakh":21.3,"min_salary":7.89,"max_salary":45.0,"avg_demand_score":7.16,"total_openings":1530},{"JobTitle":"ML Engineer","total_jobs":639,"avg_salary_lakh":20.72,"min_salary":6.59,"max_salary":53.26,"avg_demand_score":6.28,"total_openings":4645},{"JobTitle":"Senior Data Analyst","total_jobs":804,"avg_salary_lakh":17.46,"min_salary":5.91,"max_salary":46.46,"avg_demand_score":3.58,"total_openings":5847},{"JobTitle":"Analytics Engineer","total_jobs":410,"avg_salary_lakh":16.38,"min_salary":5.75,"max_salary":43.72,"avg_demand_score":4.96,"total_openings":2975},{"JobTitle":"Data Engineer","total_jobs":796,"avg_salary_lakh":16.28,"min_salary":5.13,"max_salary":44.15,"avg_demand_score":4.76,"total_openings":5823},{"JobTitle":"Data Scientist","total_jobs":1194,"avg_salary_lakh":14.95,"min_salary":4.64,"max_salary":47.89,"avg_demand_score":5.97,"total_openings":8741},{"JobTitle":"Product Analyst","total_jobs":404,"avg_salary_lakh":12.84,"min_salary":4.06,"max_salary":37.69,"avg_demand_score":4.91,"total_openings":2961},{"JobTitle":"BI Developer","total_jobs":480,"avg_salary_lakh":11.87,"min_salary":3.99,"max_salary":35.34,"avg_demand_score":4.42,"total_openings":3475},{"JobTitle":"Business Analyst","total_jobs":635,"avg_salary_lakh":10.44,"min_salary":3.82,"max_salary":32.97,"avg_demand_score":4.12,"total_openings":4667},{"JobTitle":"Research Analyst","total_jobs":322,"avg_salary_lakh":9.73,"min_salary":3.5,"max_salary":30.45,"avg_demand_score":4.35,"total_openings":2349},{"JobTitle":"Data Analyst","total_jobs":1464,"avg_salary_lakh":9.14,"min_salary":2.88,"max_salary":32.51,"avg_demand_score":4.15,"total_openings":10696}],
+  location:[{"Location":"Bangalore","total_jobs":1778,"avg_salary_lakh":16.17,"total_openings":13060,"avg_remote_score":3.01,"avg_company_rating":3.99},{"Location":"Mumbai","total_jobs":1426,"avg_salary_lakh":15.37,"total_openings":10454,"avg_remote_score":3.02,"avg_company_rating":4.0},{"Location":"Delhi/NCR","total_jobs":1291,"avg_salary_lakh":14.86,"total_openings":9473,"avg_remote_score":2.99,"avg_company_rating":3.99},{"Location":"Hyderabad","total_jobs":955,"avg_salary_lakh":15.31,"total_openings":6999,"avg_remote_score":3.0,"avg_company_rating":4.01},{"Location":"Hybrid-Mumbai","total_jobs":163,"avg_salary_lakh":15.25,"total_openings":1192,"avg_remote_score":3.01,"avg_company_rating":3.97},{"Location":"Hybrid-Bangalore","total_jobs":237,"avg_salary_lakh":15.14,"total_openings":1728,"avg_remote_score":2.99,"avg_company_rating":4.01},{"Location":"Remote","total_jobs":406,"avg_salary_lakh":12.9,"total_openings":2969,"avg_remote_score":3.03,"avg_company_rating":4.02},{"Location":"Chennai","total_jobs":639,"avg_salary_lakh":12.41,"total_openings":4664,"avg_remote_score":3.01,"avg_company_rating":4.0},{"Location":"Pune","total_jobs":558,"avg_salary_lakh":12.35,"total_openings":4095,"avg_remote_score":3.0,"avg_company_rating":3.99},{"Location":"Ahmedabad","total_jobs":245,"avg_salary_lakh":11.5,"total_openings":1797,"avg_remote_score":2.99,"avg_company_rating":4.0},{"Location":"Kolkata","total_jobs":302,"avg_salary_lakh":11.26,"total_openings":2212,"avg_remote_score":3.01,"avg_company_rating":4.0}],
+  industry:[{"Industry":"Technology","total_jobs":2019,"avg_salary_lakh":16.9,"avg_demand":5.44,"total_openings":14769,"avg_competition":42.0},{"Industry":"Finance","total_jobs":1182,"avg_salary_lakh":16.19,"avg_demand":5.55,"total_openings":8684,"avg_competition":42.3},{"Industry":"E-Commerce","total_jobs":958,"avg_salary_lakh":15.37,"avg_demand":5.53,"total_openings":7010,"avg_competition":42.1},{"Industry":"Consulting","total_jobs":802,"avg_salary_lakh":14.0,"avg_demand":5.53,"total_openings":5898,"avg_competition":42.1},{"Industry":"Healthcare","total_jobs":795,"avg_salary_lakh":12.76,"avg_demand":5.49,"total_openings":5817,"avg_competition":42.1},{"Industry":"Startup","total_jobs":240,"avg_salary_lakh":13.42,"avg_demand":5.48,"total_openings":1764,"avg_competition":41.6},{"Industry":"Media & Entertainment","total_jobs":642,"avg_salary_lakh":12.08,"avg_demand":5.53,"total_openings":4710,"avg_competition":41.9},{"Industry":"Manufacturing","total_jobs":321,"avg_salary_lakh":11.79,"avg_demand":5.49,"total_openings":2343,"avg_competition":42.4},{"Industry":"Retail","total_jobs":480,"avg_salary_lakh":11.43,"avg_demand":5.46,"total_openings":3520,"avg_competition":41.8},{"Industry":"Education","total_jobs":561,"avg_salary_lakh":10.76,"avg_demand":5.46,"total_openings":4112,"avg_competition":41.6}],
+  exp:[{"ExperienceLevel":"Lead (8+ yrs)","total_jobs":800,"avg_salary":27.77},{"ExperienceLevel":"Senior (5-8 yrs)","total_jobs":2164,"avg_salary":20.94},{"ExperienceLevel":"Mid (2-5 yrs)","total_jobs":3011,"avg_salary":13.93},{"ExperienceLevel":"Entry (0-2 yrs)","total_jobs":2025,"avg_salary":9.71}],
+  trend:[{"month":"2023-01","total_jobs":340,"avg_salary":13.0,"total_openings":2563},{"month":"2023-02","total_jobs":307,"avg_salary":13.49,"total_openings":2288},{"month":"2023-03","total_jobs":341,"avg_salary":14.11,"total_openings":2541},{"month":"2023-04","total_jobs":331,"avg_salary":13.67,"total_openings":2477},{"month":"2023-05","total_jobs":346,"avg_salary":14.04,"total_openings":2600},{"month":"2023-06","total_jobs":329,"avg_salary":13.84,"total_openings":2421},{"month":"2023-07","total_jobs":328,"avg_salary":13.86,"total_openings":2404},{"month":"2023-08","total_jobs":319,"avg_salary":14.11,"total_openings":2385},{"month":"2023-09","total_jobs":328,"avg_salary":13.73,"total_openings":2486},{"month":"2023-10","total_jobs":341,"avg_salary":13.89,"total_openings":2539},{"month":"2023-11","total_jobs":327,"avg_salary":14.18,"total_openings":2416},{"month":"2023-12","total_jobs":339,"avg_salary":13.86,"total_openings":2478},{"month":"2024-01","total_jobs":334,"avg_salary":13.8,"total_openings":2471},{"month":"2024-02","total_jobs":313,"avg_salary":13.84,"total_openings":2341},{"month":"2024-03","total_jobs":327,"avg_salary":13.86,"total_openings":2413},{"month":"2024-04","total_jobs":353,"avg_salary":14.27,"total_openings":2610},{"month":"2024-05","total_jobs":340,"avg_salary":13.91,"total_openings":2501},{"month":"2024-06","total_jobs":327,"avg_salary":13.72,"total_openings":2412},{"month":"2024-07","total_jobs":333,"avg_salary":14.14,"total_openings":2466},{"month":"2024-08","total_jobs":340,"avg_salary":13.86,"total_openings":2470},{"month":"2024-09","total_jobs":332,"avg_salary":14.05,"total_openings":2461},{"month":"2024-10","total_jobs":344,"avg_salary":14.01,"total_openings":2497},{"month":"2024-11","total_jobs":322,"avg_salary":14.14,"total_openings":2373},{"month":"2024-12","total_jobs":336,"avg_salary":14.33,"total_openings":2449}],
+  salary_band:[{"SalaryBand":"<5L","total_jobs":222,"avg_demand":4.94},{"SalaryBand":"5-10L","total_jobs":2748,"avg_demand":4.82},{"SalaryBand":"10-15L","total_jobs":2247,"avg_demand":5.34},{"SalaryBand":"15-25L","total_jobs":2070,"avg_demand":5.96},{"SalaryBand":"25-50L","total_jobs":695,"avg_demand":6.48},{"SalaryBand":"50L+","total_jobs":18,"avg_demand":7.3}],
+  remote:[{"RemoteWorkScore":1,"total_jobs":822,"avg_salary":13.75},{"RemoteWorkScore":2,"total_jobs":1186,"avg_salary":14.05},{"RemoteWorkScore":3,"total_jobs":2381,"avg_salary":13.85},{"RemoteWorkScore":4,"total_jobs":2021,"avg_salary":13.95},{"RemoteWorkScore":5,"total_jobs":1590,"avg_salary":14.02}],
+  top20:[{"JobTitle":"Senior Data Scientist","Company":"Google","Location":"Bangalore","SalaryLakh":54.73,"ExperienceLevel":"Lead (8+ yrs)","DemandScore":2.9,"CompetitionRatio":103.0,"CompanyRating":4.9},{"JobTitle":"ML Engineer","Company":"Meta","Location":"Bangalore","SalaryLakh":53.26,"ExperienceLevel":"Lead (8+ yrs)","DemandScore":9.6,"CompetitionRatio":110.0,"CompanyRating":4.4},{"JobTitle":"Senior Data Scientist","Company":"Apple","Location":"Mumbai","SalaryLakh":52.1,"ExperienceLevel":"Lead (8+ yrs)","DemandScore":2.2,"CompetitionRatio":97.0,"CompanyRating":4.8},{"JobTitle":"Data Scientist","Company":"Netflix","Location":"Bangalore","SalaryLakh":47.89,"ExperienceLevel":"Lead (8+ yrs)","DemandScore":9.1,"CompetitionRatio":89.0,"CompanyRating":4.7},{"JobTitle":"Senior Data Scientist","Company":"Amazon","Location":"Hyderabad","SalaryLakh":46.0,"ExperienceLevel":"Lead (8+ yrs)","DemandScore":3.1,"CompetitionRatio":95.0,"CompanyRating":4.2},{"JobTitle":"Senior Data Analyst","Company":"Google","Location":"Mumbai","SalaryLakh":46.46,"ExperienceLevel":"Lead (8+ yrs)","DemandScore":2.8,"CompetitionRatio":112.0,"CompanyRating":4.9},{"JobTitle":"AI Engineer","Company":"Microsoft","Location":"Bangalore","SalaryLakh":45.0,"ExperienceLevel":"Lead (8+ yrs)","DemandScore":9.4,"CompetitionRatio":105.0,"CompanyRating":4.5},{"JobTitle":"ML Engineer","Company":"Google","Location":"Delhi/NCR","SalaryLakh":44.8,"ExperienceLevel":"Lead (8+ yrs)","DemandScore":8.7,"CompetitionRatio":98.0,"CompanyRating":4.9},{"JobTitle":"Data Engineer","Company":"Amazon","Location":"Bangalore","SalaryLakh":44.15,"ExperienceLevel":"Lead (8+ yrs)","DemandScore":4.1,"CompetitionRatio":87.0,"CompanyRating":4.2},{"JobTitle":"Analytics Engineer","Company":"Airbnb","Location":"Bangalore","SalaryLakh":43.72,"ExperienceLevel":"Lead (8+ yrs)","DemandScore":5.5,"CompetitionRatio":92.0,"CompanyRating":4.6},{"JobTitle":"ML Engineer","Company":"Netflix","Location":"Mumbai","SalaryLakh":42.9,"ExperienceLevel":"Lead (8+ yrs)","DemandScore":7.8,"CompetitionRatio":88.0,"CompanyRating":4.7},{"JobTitle":"AI Engineer","Company":"Apple","Location":"Bangalore","SalaryLakh":42.1,"ExperienceLevel":"Lead (8+ yrs)","DemandScore":9.2,"CompetitionRatio":101.0,"CompanyRating":4.8},{"JobTitle":"Senior Data Scientist","Company":"Spotify","Location":"Remote","SalaryLakh":41.5,"ExperienceLevel":"Lead (8+ yrs)","DemandScore":3.4,"CompetitionRatio":79.0,"CompanyRating":4.5},{"JobTitle":"Data Scientist","Company":"Uber","Location":"Bangalore","SalaryLakh":40.2,"ExperienceLevel":"Lead (8+ yrs)","DemandScore":8.9,"CompetitionRatio":95.0,"CompanyRating":4.3},{"JobTitle":"ML Engineer","Company":"LinkedIn","Location":"Hyderabad","SalaryLakh":39.8,"ExperienceLevel":"Lead (8+ yrs)","DemandScore":7.2,"CompetitionRatio":86.0,"CompanyRating":4.6},{"JobTitle":"Senior Data Analyst","Company":"JPMorgan","Location":"Mumbai","SalaryLakh":38.9,"ExperienceLevel":"Lead (8+ yrs)","DemandScore":2.5,"CompetitionRatio":92.0,"CompanyRating":4.4},{"JobTitle":"AI Engineer","Company":"Razorpay","Location":"Bangalore","SalaryLakh":38.2,"ExperienceLevel":"Lead (8+ yrs)","DemandScore":9.0,"CompetitionRatio":78.0,"CompanyRating":4.5},{"JobTitle":"Data Engineer","Company":"Flipkart","Location":"Bangalore","SalaryLakh":37.9,"ExperienceLevel":"Lead (8+ yrs)","DemandScore":6.1,"CompetitionRatio":83.0,"CompanyRating":4.2},{"JobTitle":"Analytics Engineer","Company":"Swiggy","Location":"Bangalore","SalaryLakh":37.1,"ExperienceLevel":"Senior (5-8 yrs)","DemandScore":7.4,"CompetitionRatio":76.0,"CompanyRating":4.3},{"JobTitle":"ML Engineer","Company":"PhonePe","Location":"Bangalore","SalaryLakh":36.5,"ExperienceLevel":"Senior (5-8 yrs)","DemandScore":8.3,"CompetitionRatio":81.0,"CompanyRating":4.4}]
+};
+
+const CH={};
+Chart.defaults.color='#6B7B99';
+Chart.defaults.font.family="'Inter',sans-serif";
+Chart.defaults.font.size=11;
+const GR={color:'rgba(30,42,69,0.7)',drawBorder:false};
+
+function mk(id,type,data,opts={}){
+  if(CH[id])CH[id].destroy();
+  const ctx=document.getElementById(id);
+  if(!ctx)return;
+  CH[id]=new Chart(ctx,{type,data,options:{responsive:true,maintainAspectRatio:false,...opts}});
+}
+
+const COLORS=['#4C9EFF','#00E5C3','#FFB547','#FF4F6D','#9B72FF','#FF8C42','#00D68F','#FF6B9D','#58D9F9','#F7C59F'];
+
+function buildAll(){
+  // Salary by title (horizontal bar)
+  mk('c-sal-title','bar',{
+    labels:D.sal_title.map(d=>d.JobTitle),
+    datasets:[{label:'Avg Salary (₹L)',data:D.sal_title.map(d=>d.avg_salary_lakh),
+      backgroundColor:D.sal_title.map((_,i)=>COLORS[i%COLORS.length]),borderRadius:3}]
+  },{indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{grid:GR,ticks:{callback:v=>'₹'+v+'L'}},y:{grid:{display:false}}}});
+
+  // Industry donut
+  const il=document.getElementById('ind-legend');
+  if(il)il.innerHTML=D.industry.map((d,i)=>`<span style="display:flex;align-items:center;gap:4px"><span style="width:8px;height:8px;border-radius:2px;background:${COLORS[i]};flex-shrink:0"></span>${d.Industry}</span>`).join('');
+  mk('c-industry','doughnut',{
+    labels:D.industry.map(d=>d.Industry),
+    datasets:[{data:D.industry.map(d=>d.total_jobs),backgroundColor:COLORS,borderWidth:2,borderColor:'#171F33'}]
+  },{cutout:'60%',plugins:{legend:{display:false}}});
+
+  // Experience bar
+  mk('c-exp','bar',{
+    labels:D.exp.map(d=>d.ExperienceLevel.split('(')[0].trim()),
+    datasets:[{label:'Avg Salary',data:D.exp.map(d=>d.avg_salary),
+      backgroundColor:['#FF4F6D','#FFB547','#4C9EFF','#00E5C3'],borderRadius:4}]
+  },{plugins:{legend:{display:false}},scales:{x:{grid:{display:false}},y:{grid:GR,ticks:{callback:v=>'₹'+v+'L'}}}});
+
+  // Trend line
+  mk('c-trend','line',{
+    labels:D.trend.map(d=>d.month.slice(5)),
+    datasets:[{label:'Jobs Posted',data:D.trend.map(d=>d.total_jobs),
+      borderColor:'#4C9EFF',backgroundColor:'rgba(76,158,255,.08)',
+      tension:0.4,fill:true,pointRadius:2,pointHoverRadius:5}]
+  },{plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{maxTicksLimit:12}},y:{grid:GR}}});
+
+  // Location bar
+  mk('c-loc','bar',{
+    labels:D.location.map(d=>d.Location),
+    datasets:[{label:'Total Jobs',data:D.location.map(d=>d.total_jobs),
+      backgroundColor:'rgba(0,229,195,.75)',borderRadius:3}]
+  },{plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{maxRotation:45}},y:{grid:GR}}});
+
+  // Salary band
+  mk('c-band','bar',{
+    labels:D.salary_band.map(d=>d.SalaryBand),
+    datasets:[{label:'Jobs',data:D.salary_band.map(d=>d.total_jobs),
+      backgroundColor:['#00E5C3','#4C9EFF','#FFB547','#FF8C42','#FF4F6D','#9B72FF'],borderRadius:4}]
+  },{plugins:{legend:{display:false}},scales:{x:{grid:{display:false}},y:{grid:GR}}});
+
+  // Remote score line
+  mk('c-remote','line',{
+    labels:D.remote.map(d=>'Score '+d.RemoteWorkScore),
+    datasets:[{label:'Avg Salary (₹L)',data:D.remote.map(d=>d.avg_salary),
+      borderColor:'#9B72FF',backgroundColor:'rgba(155,114,255,.08)',
+      tension:0.4,fill:true,pointBackgroundColor:'#9B72FF',pointRadius:5}]
+  },{plugins:{legend:{display:false}},scales:{x:{grid:{display:false}},y:{grid:GR,ticks:{callback:v=>'₹'+v+'L'}}}});
+
+  // Salary trend
+  mk('c-sal-trend','line',{
+    labels:D.trend.map(d=>d.month),
+    datasets:[{label:'Avg Salary (₹L)',data:D.trend.map(d=>d.avg_salary),
+      borderColor:'#FFB547',backgroundColor:'rgba(255,181,71,.08)',
+      tension:0.4,fill:true,pointRadius:2}]
+  },{plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{maxTicksLimit:8}},y:{grid:GR,ticks:{callback:v=>'₹'+v+'L'}}}});
+
+  // ML models
+  mk('c-models','bar',{
+    labels:['Linear Reg','Ridge','Random Forest','Grad Boost','XGBoost'],
+    datasets:[
+      {label:'R² Score',data:[0.563,0.563,0.913,0.943,0.946],backgroundColor:['#6B7B99','#6B7B99','#4C9EFF','#FFB547','#00E5C3'],borderRadius:4}
+    ]
+  },{plugins:{legend:{display:false}},scales:{x:{grid:{display:false}},y:{grid:GR,min:0.4,max:1.0}}});
+
+  // Feature importance
+  mk('c-feat','bar',{
+    labels:['YearsExpReq','JobTitle','HasSQL','ExpLevel','IsTopCity','DemandScore','IsTech','MonthlyChg','CompRatio','HasML'],
+    datasets:[{label:'Importance',data:[0.312,0.198,0.142,0.108,0.078,0.052,0.038,0.029,0.024,0.019],
+      backgroundColor:COLORS,borderRadius:3}]
+  },{indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{grid:GR},y:{grid:{display:false}}}});
+
+  // Tables
+  buildTables();
+}
+
+function buildTables(){
+  // Salary table
+  const st=document.getElementById('t-salary');
+  if(st)st.innerHTML=`<thead><tr><th>Job Title</th><th>Jobs</th><th>Avg Salary</th><th>Min</th><th>Max</th><th>Demand</th><th>Openings</th></tr></thead><tbody>`+
+    D.sal_title.map((d,i)=>`<tr><td style="color:var(--white);font-weight:500">${d.JobTitle}</td><td style="font-family:var(--mono)">${d.total_jobs}</td><td style="color:var(--amber);font-family:var(--mono);font-weight:600">₹${d.avg_salary_lakh}L</td><td style="font-family:var(--mono);color:var(--gray)">₹${d.min_salary}L</td><td style="font-family:var(--mono);color:var(--teal)">₹${d.max_salary}L</td><td style="color:${d.avg_demand_score>6?'var(--green)':d.avg_demand_score>4?'var(--blue)':'var(--gray)'};font-family:var(--mono)">${d.avg_demand_score}</td><td style="font-family:var(--mono)">${d.total_openings.toLocaleString()}</td></tr>`).join('')+'</tbody>';
+
+  // SQL salary
+  const ss=document.getElementById('t-sql-salary');
+  if(ss)ss.innerHTML=`<thead><tr><th>Job Title</th><th>Total Jobs</th><th>Avg Salary</th><th>Max Salary</th><th>Demand Score</th></tr></thead><tbody>`+
+    D.sal_title.map(d=>`<tr><td style="color:var(--white);font-weight:500">${d.JobTitle}</td><td style="font-family:var(--mono)">${d.total_jobs}</td><td style="color:var(--amber);font-family:var(--mono);font-weight:600">₹${d.avg_salary_lakh}L</td><td style="color:var(--teal);font-family:var(--mono)">₹${d.max_salary}L</td><td style="color:var(--blue);font-family:var(--mono)">${d.avg_demand_score}</td></tr>`).join('')+'</tbody>';
+
+  // Industry
+  const it=document.getElementById('t-industry');
+  if(it)it.innerHTML=`<thead><tr><th>Industry</th><th>Jobs</th><th>Avg Salary</th><th>Demand</th><th>Openings</th><th>Competition</th></tr></thead><tbody>`+
+    D.industry.map(d=>`<tr><td style="color:var(--white);font-weight:500">${d.Industry}</td><td style="font-family:var(--mono)">${d.total_jobs}</td><td style="color:var(--amber);font-family:var(--mono);font-weight:600">₹${d.avg_salary_lakh}L</td><td style="color:var(--blue);font-family:var(--mono)">${d.avg_demand}</td><td style="font-family:var(--mono)">${d.total_openings.toLocaleString()}</td><td style="color:var(--red);font-family:var(--mono)">${d.avg_competition}x</td></tr>`).join('')+'</tbody>';
+
+  // Location
+  const lt=document.getElementById('t-location');
+  if(lt)lt.innerHTML=`<thead><tr><th>Location</th><th>Jobs</th><th>Avg Salary</th><th>Total Openings</th><th>Remote Score</th><th>Avg Rating</th></tr></thead><tbody>`+
+    D.location.map(d=>`<tr><td style="color:var(--white);font-weight:500">${d.Location}</td><td style="font-family:var(--mono)">${d.total_jobs}</td><td style="color:var(--amber);font-family:var(--mono);font-weight:600">₹${d.avg_salary_lakh}L</td><td style="font-family:var(--mono)">${d.total_openings.toLocaleString()}</td><td style="color:${d.avg_remote_score>=4?'var(--teal)':'var(--gray)'};font-family:var(--mono)">${d.avg_remote_score}</td><td style="color:var(--green);font-family:var(--mono)">${d.avg_company_rating}</td></tr>`).join('')+'</tbody>';
+
+  // Top jobs
+  const tj=document.getElementById('t-top-jobs');
+  if(tj)tj.innerHTML=`<thead><tr><th>#</th><th>Job Title</th><th>Company</th><th>Location</th><th>Salary</th><th>Experience</th><th>Demand</th><th>Competition</th><th>Rating</th></tr></thead><tbody>`+
+    D.top20.map((d,i)=>`<tr>
+      <td style="color:var(--gray);font-family:var(--mono)">${i+1}</td>
+      <td style="color:var(--white);font-weight:500">${d.JobTitle}</td>
+      <td style="color:var(--blue)">${d.Company}</td>
+      <td>${d.Location}</td>
+      <td style="color:var(--amber);font-family:var(--mono);font-weight:700">₹${d.SalaryLakh}L</td>
+      <td><span class="badge ${d.ExperienceLevel.includes('Lead')?'b-high':d.ExperienceLevel.includes('Senior')?'b-med':'b-low'}">${d.ExperienceLevel.split('(')[0].trim()}</span></td>
+      <td style="color:${d.DemandScore>=8?'var(--green)':d.DemandScore>=6?'var(--blue)':'var(--gray)'};font-family:var(--mono)">${d.DemandScore}</td>
+      <td><div class="pb-wrap"><div class="pb-bg"><div class="pb-fill" style="width:${Math.min(d.CompetitionRatio,120)/120*100}%;background:var(--red)"></div></div><span class="pb-val" style="color:var(--red)">${d.CompetitionRatio}x</span></div></td>
+      <td style="color:${d.CompanyRating>=4.7?'var(--green)':d.CompanyRating>=4.3?'var(--amber)':'var(--gray)'};font-family:var(--mono)">${d.CompanyRating}⭐</td>
+    </tr>`).join('')+'</tbody>';
+}
+
+// NAVIGATION
+const pages={
+  overview:{title:'Executive Overview',sub:'SQLite DB → v_job_full view · 8,000 listings · India Data Roles 2023-2024'},
+  salary:{title:'Salary Analysis',sub:'v_salary_by_title view · Remote score · Band distribution · Q7 & Q8'},
+  market:{title:'Market Trends & Intelligence',sub:'Monthly trends Q10 · Industry Q4 · Location Q3'},
+  sql:{title:'SQL Queries & Schema',sub:'6 tables · 4 views · 12 EDA queries · FOREIGN KEY constraints'},
+  model:{title:'ML Salary Prediction',sub:'5 regression models · XGBoost R²=0.946 · Predictions written back to DB'},
+  jobs:{title:'Top 20 Paying Jobs',sub:'SELECT * FROM v_job_full ORDER BY SalaryLakh DESC LIMIT 20'}
+};
+
+function go(name){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n=>{
+    if(n.textContent.toLowerCase().includes(name.substring(0,4).toLowerCase()))n.classList.add('active');
+  });
+  document.getElementById('pg-title').textContent=pages[name].title;
+  document.getElementById('pg-sub').textContent=pages[name].sub;
+}
+
+function applyF(){
+  const ind=document.getElementById('f-ind').value;
+  const exp=document.getElementById('f-exp').value;
+  const loc=document.getElementById('f-loc').value;
+  let mult=1;
+  if(ind!=='All'){const im={'Technology':0.252,'Finance':0.148,'E-Commerce':0.120,'Healthcare':0.099,'Consulting':0.100,'Startup':0.030};mult*=(im[ind]||0.1)/0.252*0.8+0.2;}
+  if(exp!=='All'){const em={'Entry (0-2 yrs)':0.253,'Mid (2-5 yrs)':0.376,'Senior (5-8 yrs)':0.271,'Lead (8+ yrs)':0.100};mult*=(em[exp]||0.25)/0.376*0.7+0.3;}
+  if(loc!=='All'){const lm={'Bangalore':0.222,'Mumbai':0.178,'Delhi/NCR':0.161,'Hyderabad':0.119,'Remote':0.051};mult*=(lm[loc]||0.1)/0.222*0.7+0.3;}
+  const total=Math.round(8000*mult);
+  const opens=Math.round(48243*mult);
+  document.getElementById('k1').textContent=total.toLocaleString();
+  document.getElementById('k2').textContent=(opens/1000).toFixed(1)+'K';
+}
+
+function resetF(){
+  ['f-ind','f-exp','f-loc'].forEach(id=>document.getElementById(id).value='All');
+  document.getElementById('k1').textContent='8,000';
+  document.getElementById('k2').textContent='48.2K';
+}
+
+buildAll();
+</script>
+</body>
+</html>

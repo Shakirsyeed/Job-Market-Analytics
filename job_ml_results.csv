@@ -1,0 +1,6 @@
+,MAE,RMSE,R2
+Linear Regression,3.488,4.578,0.5626
+Ridge Regression,3.487,4.577,0.5628
+Random Forest,1.466,2.043,0.9129
+Gradient Boosting,1.206,1.66,0.9425
+XGBoost,1.179,1.602,0.9464
